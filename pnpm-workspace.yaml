@@ -1,0 +1,12 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 10 no ejecuta scripts de instalación salvo que se autoricen aquí.
+# Prisma necesita bajar sus motores y argon2 compila su binding nativo.
+onlyBuiltDependencies:
+  - '@prisma/client'
+  - '@prisma/engines'
+  - prisma
+  - argon2
+  - '@nestjs/core'

@@ -1,0 +1,471 @@
+// TICKEO ERP — inventario, costos y (más adelante) boleta electrónica.
+//
+// Dos decisiones estructurales que explican casi todo el esquema:
+//
+// 1. MULTI-TENANT POR COLUMNA. Cada fila lleva tenantId. Un solo esquema sirve
+//    a todos los comercios, y un comercio que quiera su propia base se despliega
+//    igual, sin cambiar una línea. Las claves únicas van siempre compuestas con
+//    tenantId para que dos comercios puedan usar el mismo SKU.
+//
+// 2. EL STOCK ES UN LIBRO MAYOR, NO UN NÚMERO. StockMovement es append-only:
+//    nadie actualiza ni borra un movimiento. StockLevel es la proyección (saldo
+//    actual) que se recalcula en la misma transacción. Así, cuando el conteo
+//    físico no cuadra, existe el rastro de por qué, y el costo promedio es
+//    auditable movimiento a movimiento.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- comercio
+
+model Tenant {
+  id            String   @id @default(uuid())
+  rut           String   @unique
+  razonSocial   String
+  nombreFantasia String?
+  giro          String?
+  direccion     String?
+  comuna        String?
+  ciudad        String?
+  telefono      String?
+  email         String?
+  activo        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  users      User[]
+  locations  Location[]
+  categories Category[]
+  suppliers  Supplier[]
+  products   Product[]
+  variants   ProductVariant[]
+  movements  StockMovement[]
+  levels     StockLevel[]
+  purchases  Purchase[]
+  counts     StockCount[]
+  audits     AuditLog[]
+  sequences  Sequence[]
+
+  @@map("tenants")
+}
+
+/// Secuencias por comercio: folios de recepción, códigos de barras internos, etc.
+/// Vive en la base para que dos cajas simultáneas no generen el mismo número.
+model Sequence {
+  id       String @id @default(uuid())
+  tenantId String
+  name     String
+  value    Int    @default(0)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, name])
+  @@map("sequences")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  BODEGUERO
+  CAJERO
+  LECTOR
+}
+
+model User {
+  id           String    @id @default(uuid())
+  tenantId     String
+  email        String
+  passwordHash String
+  nombre       String
+  rol          Role      @default(CAJERO)
+  activo       Boolean   @default(true)
+  ultimoAcceso DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  movements StockMovement[]
+  purchases Purchase[]
+  counts    StockCount[]
+  audits    AuditLog[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId, activo])
+  @@map("users")
+}
+
+// ---------------------------------------------------------------- ubicaciones
+
+enum LocationType {
+  STORE
+  WAREHOUSE
+}
+
+model Location {
+  id        String       @id @default(uuid())
+  tenantId  String
+  nombre    String
+  tipo      LocationType @default(STORE)
+  direccion String?
+  esPrincipal Boolean    @default(false)
+  activo    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  movements StockMovement[]
+  levels    StockLevel[]
+  purchases Purchase[]
+  counts    StockCount[]
+
+  @@unique([tenantId, nombre])
+  @@index([tenantId, activo])
+  @@map("locations")
+}
+
+// ---------------------------------------------------------------- catálogo
+
+model Category {
+  id       String  @id @default(uuid())
+  tenantId String
+  nombre   String
+  parentId String?
+  activo   Boolean @default(true)
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@unique([tenantId, nombre, parentId])
+  @@index([tenantId])
+  @@map("categories")
+}
+
+model Supplier {
+  id          String  @id @default(uuid())
+  tenantId    String
+  rut         String?
+  razonSocial String
+  giro        String?
+  contacto    String?
+  email       String?
+  telefono    String?
+  direccion   String?
+  activo      Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purchases Purchase[]
+
+  @@unique([tenantId, razonSocial])
+  @@index([tenantId, activo])
+  @@map("suppliers")
+}
+
+enum ProductType {
+  SIMPLE
+  VARIANT
+  SERVICE
+}
+
+enum Unit {
+  UN
+  KG
+  GR
+  LT
+  ML
+  MT
+  CM
+  CAJA
+  PACK
+}
+
+model Product {
+  id          String      @id @default(uuid())
+  tenantId    String
+  nombre      String
+  descripcion String?
+  marca       String?
+  categoryId  String?
+  tipo        ProductType @default(SIMPLE)
+  unidad      Unit        @default(UN)
+  /// Los productos exentos de IVA (algunos alimentos, servicios educacionales)
+  /// se marcan aquí porque la boleta electrónica los declara distinto.
+  afectoIva   Boolean     @default(true)
+  activo      Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  variants ProductVariant[]
+
+  @@index([tenantId, activo])
+  @@index([tenantId, categoryId])
+  @@map("products")
+}
+
+/// La variante es la unidad de stock. Un producto simple tiene exactamente una
+/// y la interfaz la esconde; una polera tiene una por talla y color. El código
+/// de barras y el precio viven aquí porque es lo que el escáner lee y lo que la
+/// caja cobra.
+model ProductVariant {
+  id        String  @id @default(uuid())
+  tenantId  String
+  productId String
+  sku       String
+  barcode   String?
+  /// "Negra / S". Vacío en productos simples.
+  nombre    String?
+  /// { "talla": "S", "color": "Negro" }
+  atributos Json?
+
+  /// Precio de venta al público, con IVA incluido, en pesos enteros.
+  precioVenta Int @default(0)
+  /// Costo promedio ponderado en milésimas de peso. Derivado del libro mayor:
+  /// nunca se escribe a mano, solo lo mueve el servicio de stock.
+  costoPromedio Int @default(0)
+
+  stockMinimo Int  @default(0)
+  stockMaximo Int?
+  activo      Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant        Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product       Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  movements     StockMovement[]
+  levels        StockLevel[]
+  purchaseItems PurchaseItem[]
+  countItems    StockCountItem[]
+
+  @@unique([tenantId, sku])
+  @@unique([tenantId, barcode])
+  @@index([tenantId, productId])
+  @@index([tenantId, activo])
+  @@map("product_variants")
+}
+
+// ---------------------------------------------------------------- stock
+
+enum MovementType {
+  INITIAL
+  RECEIPT
+  SALE
+  SALE_RETURN
+  SUPPLIER_RETURN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  SHRINKAGE
+  TRANSFER_OUT
+  TRANSFER_IN
+  COUNT_ADJUSTMENT
+}
+
+/// Append-only. Jamás se actualiza ni se borra: corregir un error es escribir
+/// el movimiento contrario, igual que en contabilidad.
+model StockMovement {
+  id String @id @default(uuid())
+
+  /// Orden del libro. createdAt no sirve para esto: en PostgreSQL vale el
+  /// instante en que empezó la transacción, no el del insert, así que dos cajas
+  /// vendiendo a la vez quedan registradas fuera de orden y los saldos no
+  /// reconstruyen. Esta secuencia se asigna con el candado de la fila tomado,
+  /// de modo que su orden es exactamente el orden en que se aplicaron.
+  seq BigInt @default(autoincrement())
+
+  tenantId   String
+  variantId  String
+  locationId String
+  tipo       MovementType
+
+  /// Con signo: positivo entra, negativo sale. Lo fija el tipo, no quien llama.
+  cantidad Int
+  /// Costo unitario en milésimas de peso. Solo lo traen las entradas.
+  costoUnitario Int @default(0)
+
+  /// Fotografía del saldo justo después de este movimiento. Permite auditar sin
+  /// recalcular el libro completo y detectar si alguien tocó la base por fuera.
+  saldoCantidad      Int
+  saldoCostoPromedio Int
+
+  /// Documento que lo originó: "purchase", "count", "sale"...
+  refTipo String?
+  refId   String?
+  motivo  String?
+
+  /// Una pistola de escanear puede disparar dos veces. Con esta clave, el
+  /// segundo intento devuelve el mismo movimiento en vez de duplicar stock.
+  idempotencyKey String?
+
+  userId    String?
+  createdAt DateTime @default(now())
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variant  ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  location Location       @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  user     User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, variantId, locationId, seq])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, refTipo, refId])
+  @@map("stock_movements")
+}
+
+/// Proyección del libro mayor: saldo actual por variante y bodega. Se actualiza
+/// en la misma transacción que el movimiento, así que nunca queda desfasada.
+model StockLevel {
+  id            String   @id @default(uuid())
+  tenantId      String
+  variantId     String
+  locationId    String
+  cantidad      Int      @default(0)
+  costoPromedio Int      @default(0)
+  actualizadoEn DateTime @updatedAt
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variant  ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  location Location       @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([variantId, locationId])
+  @@index([tenantId, locationId])
+  @@map("stock_levels")
+}
+
+// ---------------------------------------------------------------- compras
+
+enum PurchaseStatus {
+  DRAFT
+  RECEIVED
+  CANCELLED
+}
+
+enum DocType {
+  FACTURA
+  BOLETA
+  GUIA
+  NINGUNO
+}
+
+model Purchase {
+  id              String         @id @default(uuid())
+  tenantId        String
+  supplierId      String?
+  locationId      String
+  tipoDocumento   DocType        @default(FACTURA)
+  numeroDocumento String?
+  fecha           DateTime       @default(now())
+  estado          PurchaseStatus @default(DRAFT)
+  /// Total en pesos enteros, calculado desde las líneas al recibir.
+  total           Int            @default(0)
+  observacion     String?
+  userId          String?
+  recibidaEn      DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supplier Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  location Location       @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  user     User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items    PurchaseItem[]
+
+  @@unique([tenantId, tipoDocumento, numeroDocumento, supplierId])
+  @@index([tenantId, estado, fecha])
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id         String @id @default(uuid())
+  purchaseId String
+  variantId  String
+  cantidad   Int
+  /// Costo unitario neto en milésimas de peso.
+  costoUnitario Int
+  subtotal      Int
+
+  purchase Purchase       @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  variant  ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseId])
+  @@map("purchase_items")
+}
+
+// ---------------------------------------------------------------- inventario físico
+
+enum CountStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+/// Toma de inventario. Se abre, se escanea bodega en mano, y al cerrarla el
+/// sistema escribe un COUNT_ADJUSTMENT por cada diferencia. Las diferencias
+/// quedan registradas: son la merma real del negocio.
+model StockCount {
+  id         String      @id @default(uuid())
+  tenantId   String
+  locationId String
+  estado     CountStatus @default(OPEN)
+  nombre     String?
+  abiertoEn  DateTime    @default(now())
+  cerradoEn  DateTime?
+  userId     String?
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  location Location         @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  user     User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items    StockCountItem[]
+
+  @@index([tenantId, estado])
+  @@map("stock_counts")
+}
+
+model StockCountItem {
+  id        String @id @default(uuid())
+  countId   String
+  variantId String
+  /// Saldo que el sistema creía tener al momento de contar.
+  cantidadSistema Int
+  /// Lo que efectivamente había en la repisa.
+  cantidadContada Int
+  diferencia      Int
+  contadoEn       DateTime @default(now())
+
+  count   StockCount     @relation(fields: [countId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@unique([countId, variantId])
+  @@index([countId])
+  @@map("stock_count_items")
+}
+
+// ---------------------------------------------------------------- auditoría
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String?
+  accion    String
+  entidad   String
+  entidadId String?
+  datos     Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, entidad, entidadId])
+  @@map("audit_logs")
+}

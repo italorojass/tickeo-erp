@@ -121,13 +121,30 @@ a mano recibe un 403, no una interfaz sin el botón.
 ## Levantarlo
 
 ```bash
-cp apps/api/.env.example apps/api/.env   # ajusta JWT_SECRET
-docker compose up -d db                  # PostgreSQL 16
 pnpm install
-pnpm db:migrate                          # aplica las migraciones
-pnpm db:seed                             # datos de demostración
-pnpm dev                                 # http://localhost:3000/api
+pnpm setup     # crea el .env, levanta PostgreSQL, migra y siembra datos
+pnpm dev       # http://localhost:3000/api
 ```
+
+`pnpm setup` es idempotente: correrlo dos veces no rompe nada. Genera un
+`JWT_SECRET` aleatorio, reutiliza el PostgreSQL que ya tengas escuchando y, si
+no hay ninguno, levanta el contenedor de `docker-compose.yml`.
+
+Si prefieres hacerlo a mano, o no tienes Docker:
+
+```bash
+cp apps/api/.env.example apps/api/.env   # ajusta JWT_SECRET
+createdb tickeo
+psql -d tickeo -f apps/api/prisma/migrations/20261222120000_init/migration.sql
+pnpm db:seed
+pnpm dev
+```
+
+El SQL de la migración es autocontenido y se puede pegar tal cual en pgAdmin o
+DBeaver: crea los ocho tipos enumerados, las quince tablas, los cuarenta y cinco
+índices y las treinta claves foráneas.
+
+Para empezar de cero en cualquier momento: `pnpm db:reset`.
 
 Documentación interactiva en `http://localhost:3000/api/docs`.
 

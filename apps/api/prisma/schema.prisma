@@ -15,11 +15,19 @@
 
 generator client {
   provider = "prisma-client-js"
+  // "native" para desarrollo y Docker; el segundo es el runtime de Vercel y
+  // otros entornos serverless sobre Amazon Linux.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
   provider = "postgresql"
+  // Conexión de la aplicación. En serverless apunta al pooler.
   url      = env("DATABASE_URL")
+  // Las migraciones necesitan conexión directa: un pooler en modo transacción
+  // no soporta los comandos que usa el motor de migraciones. En local las dos
+  // variables valen lo mismo.
+  directUrl = env("DIRECT_URL")
 }
 
 // ---------------------------------------------------------------- comercio

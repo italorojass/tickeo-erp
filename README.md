@@ -197,3 +197,54 @@ resto del sistema no sepa cómo se firma un DTE.
 
 Antes de emitir en producción el comercio necesita estar certificado como emisor
 electrónico y tener su certificado digital vigente.
+
+---
+
+## Despliegue
+
+### Dónde conviene que viva el backend
+
+El repositorio trae configuración para **Vercel** (`vercel.json` y `api/index.ts`),
+que sirve perfectamente para mostrar el sistema funcionando. Vale la pena saber
+qué se gana y qué se pierde ahí.
+
+Vercel ejecuta funciones, no procesos. Para este backend eso tiene tres
+consecuencias:
+
+- **Arranque en frío.** Levantar el contenedor de dependencias de NestJS toma
+  entre uno y tres segundos. El endpoint de escaneo es justamente el que un
+  cajero dispara con la pistola esperando respuesta inmediata, así que la
+  primera lectura después de un rato de inactividad se va a sentir lenta.
+- **Conexiones a la base.** Cada invocación puede abrir la suya, de modo que la
+  base tiene que estar detrás de un pooler y Prisma necesita saberlo
+  (`?pgbouncer=true&connection_limit=1`). Las migraciones, en cambio, exigen
+  conexión directa: de ahí que haya dos variables.
+- **Los bloqueos de fila siguen funcionando.** `SELECT ... FOR UPDATE` dentro de
+  una transacción explícita es compatible con un pooler en modo transacción, así
+  que la garantía de concurrencia del libro mayor se mantiene.
+
+Para producción con tráfico real de caja, un proceso persistente es mejor
+compañía: Render, Fly.io o un VPS. El cambio es de configuración, no de código.
+El frontend Angular, en cambio, calza perfecto con Vercel.
+
+### Variables de entorno
+
+| Variable | Para qué |
+|---|---|
+| `DATABASE_URL` | Conexión de la aplicación. En serverless, al pooler. |
+| `DIRECT_URL` | Conexión directa, solo para migraciones. |
+| `JWT_SECRET` | Firma de los tokens. Mínimo 32 caracteres aleatorios. |
+| `CORS_ORIGIN` | Orígenes permitidos, separados por coma. |
+
+### Base de datos
+
+Vercel no provee PostgreSQL propio. Las opciones habituales son Neon o Supabase,
+ambas con plan gratuito suficiente para demostrar el sistema. Una vez creada:
+
+```bash
+DATABASE_URL="<url directa>" DIRECT_URL="<url directa>" pnpm db:migrate
+DATABASE_URL="<url directa>" DIRECT_URL="<url directa>" pnpm db:seed
+```
+
+Las migraciones se corren con la URL directa; recién después se configura la del
+pooler en Vercel para la aplicación.

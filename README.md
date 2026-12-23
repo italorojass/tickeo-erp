@@ -121,14 +121,23 @@ a mano recibe un 403, no una interfaz sin el botón.
 ## Levantarlo
 
 ```bash
-pnpm install
-pnpm setup     # crea el .env, levanta PostgreSQL, migra y siembra datos
+pnpm setup     # crea el .env, instala, levanta PostgreSQL, migra y siembra
 pnpm dev       # http://localhost:3000/api
 ```
 
-`pnpm setup` es idempotente: correrlo dos veces no rompe nada. Genera un
-`JWT_SECRET` aleatorio, reutiliza el PostgreSQL que ya tengas escuchando y, si
-no hay ninguno, levanta el contenedor de `docker-compose.yml`.
+`pnpm setup` funciona desde un clon recién bajado, sin `pnpm install` previo:
+solo usa módulos nativos de Node y se encarga él mismo de instalar. El orden
+importa, porque crea el `.env` antes de instalar.
+
+Es idempotente: correrlo dos veces no rompe nada. Genera un `JWT_SECRET`
+aleatorio, reutiliza el PostgreSQL que ya tengas escuchando y, si no hay
+ninguno, levanta el contenedor de `docker-compose.yml`.
+
+Un detalle que conviene saber: `pnpm install` reconstruye `node_modules` y se
+lleva por delante el cliente generado de Prisma. Por eso `dev`, `build`,
+`db:migrate` y `db:seed` lo regeneran antes de correr. Cuesta unos segundos y
+evita el error `@prisma/client did not initialize yet`, que aparece lejos de su
+causa real.
 
 Si prefieres hacerlo a mano, o no tienes Docker:
 

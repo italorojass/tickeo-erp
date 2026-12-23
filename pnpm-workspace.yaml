@@ -3,10 +3,11 @@ packages:
   - 'packages/*'
 
 # pnpm 10 no ejecuta scripts de instalación salvo que se autoricen aquí.
-# Prisma necesita bajar sus motores y argon2 compila su binding nativo.
+# Prisma es el único que lo necesita: baja sus motores en la instalación.
+# El hash de contraseñas usa @node-rs/argon2, que trae binarios precompilados
+# y por lo tanto no requiere compilador en la máquina del desarrollador.
 onlyBuiltDependencies:
   - '@prisma/client'
   - '@prisma/engines'
   - prisma
-  - argon2
   - '@nestjs/core'

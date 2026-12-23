@@ -6,7 +6,7 @@
  *   pnpm db:seed
  */
 import { PrismaClient, MovementType } from '@prisma/client';
-import * as argon2 from 'argon2';
+import { hash as argonHash } from '@node-rs/argon2';
 import { buildInternalBarcode, checkDigit, toCostUnits } from '@tickeo/shared';
 
 const prisma = new PrismaClient();
@@ -21,7 +21,7 @@ async function main(): Promise<void> {
   console.log('Limpiando datos anteriores...');
   await prisma.tenant.deleteMany();
 
-  const password = await argon2.hash('tickeo2026', { type: argon2.argon2id });
+  const password = await argonHash('tickeo2026');
 
   // ---------------------------------------------------------------- ropa
   const ropa = await prisma.tenant.create({

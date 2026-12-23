@@ -10,12 +10,13 @@
     "setup": "node scripts/setup.mjs",
     "shared": "pnpm --filter @tickeo/shared build",
     "generate": "pnpm --filter @tickeo/api exec prisma generate",
-    "dev": "pnpm shared && pnpm generate && pnpm --filter @tickeo/api start:dev",
+    "dev": "pnpm check && pnpm shared && pnpm generate && pnpm --filter @tickeo/api start:dev",
     "build": "pnpm shared && pnpm generate && pnpm -r build",
     "test": "pnpm -r test",
-    "db:migrate": "pnpm generate && pnpm --filter @tickeo/api prisma:migrate",
-    "db:seed": "pnpm shared && pnpm generate && pnpm --filter @tickeo/api prisma:seed",
+    "db:migrate": "pnpm check && pnpm generate && pnpm --filter @tickeo/api prisma:migrate",
+    "db:seed": "pnpm check && pnpm shared && pnpm generate && pnpm --filter @tickeo/api prisma:seed",
     "db:studio": "pnpm --filter @tickeo/api prisma:studio",
-    "db:reset": "pnpm --filter @tickeo/api exec prisma migrate reset --force"
+    "db:reset": "pnpm check && pnpm --filter @tickeo/api exec prisma migrate reset --force",
+    "check": "node scripts/check-env.mjs"
   }
 }

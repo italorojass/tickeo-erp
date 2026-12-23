@@ -262,7 +262,22 @@ El frontend Angular, en cambio, calza perfecto con Vercel.
 | `JWT_SECRET` | Firma de los tokens. Mínimo 32 caracteres aleatorios. |
 | `CORS_ORIGIN` | Orígenes permitidos, separados por coma. |
 
-### Base de datos
+### Si ya tienes PostgreSQL instalado
+
+`pnpm setup` detecta el servidor por el puerto, pero las credenciales recién se
+comprueban al migrar. Si tu PostgreSQL no tiene el usuario que espera el
+proyecto, créalo:
+
+```bash
+psql -U postgres -c "CREATE USER tickeo WITH PASSWORD 'tickeo';"
+psql -U postgres -c "CREATE DATABASE tickeo OWNER tickeo;"
+```
+
+O apunta `DATABASE_URL` y `DIRECT_URL` a un usuario que ya exista. Si su
+contraseña lleva `@`, `/`, `:` o espacios, hay que codificarla: `Cl@ve rara` se
+escribe `Cl%40ve%20rara`.
+
+### Base de datos en la nube
 
 Vercel no provee PostgreSQL propio. Las opciones habituales son Neon o Supabase,
 ambas con plan gratuito suficiente para demostrar el sistema. Una vez creada:

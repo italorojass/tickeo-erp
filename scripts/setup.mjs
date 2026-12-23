@@ -68,7 +68,13 @@ function portOpen(host, port, timeout = 1500) {
 function parseDbUrl(url) {
   try {
     const u = new URL(url);
-    return { host: u.hostname, port: Number(u.port || 5432) };
+    return {
+      host: u.hostname,
+      port: Number(u.port || 5432),
+      user: decodeURIComponent(u.username || 'postgres'),
+      password: decodeURIComponent(u.password || ''),
+      database: u.pathname.replace(/^\//, '') || 'postgres',
+    };
   } catch {
     return null;
   }
@@ -128,7 +134,9 @@ ok(`Base configurada en ${target.host}:${target.port}`);
 step(3, 'PostgreSQL');
 
 if (await portOpen(target.host, target.port)) {
-  ok('Ya hay un PostgreSQL escuchando, lo uso');
+  ok(`Hay un PostgreSQL escuchando en ${target.host}:${target.port}`);
+  // Que el puerto responda no dice nada del usuario ni de la base: eso se
+  // comprueba recién al migrar, y el paso 5 interpreta el error si falla.
 } else {
   warn(`Nadie responde en ${target.host}:${target.port}`);
 
@@ -183,13 +191,50 @@ if (run('pnpm --filter @tickeo/api exec prisma generate').code !== 0) {
 }
 ok('Cliente de Prisma generado');
 
-if (run('pnpm --filter @tickeo/api exec prisma migrate deploy').code !== 0) {
-  fail('Falló la migración. Comprueba que DATABASE_URL apunte a una base existente.');
+const migrate = run('pnpm --filter @tickeo/api exec prisma migrate deploy', { quiet: true });
+if (migrate.code !== 0) {
+  const out = migrate.out;
+  const { user, database, host, port } = target;
+
+  if (/P1000|Authentication failed/i.test(out)) {
+    fail(
+      `PostgreSQL rechazó las credenciales del usuario "${user}"`,
+      `   El servidor responde, así que el problema es el usuario o su contraseña.\n\n` +
+      `   Si es un PostgreSQL que ya tenías instalado, créale el usuario y la base\n` +
+      `   que espera el proyecto (te pedirá la contraseña de postgres):\n\n` +
+      `        psql -U postgres -c "CREATE USER ${user} WITH PASSWORD '${target.password || 'tickeo'}';"\n` +
+      `        psql -U postgres -c "CREATE DATABASE ${database} OWNER ${user};"\n\n` +
+      `   O bien apunta DATABASE_URL y DIRECT_URL en apps/api/.env a un usuario\n` +
+      `   que ya exista.`,
+    );
+  }
+
+  if (/P1003|database .* does not exist/i.test(out)) {
+    fail(
+      `El usuario "${user}" existe, pero la base "${database}" no`,
+      `        psql -U postgres -c "CREATE DATABASE ${database} OWNER ${user};"`,
+    );
+  }
+
+  if (/P1001|Can't reach database server/i.test(out)) {
+    fail(
+      `No se puede alcanzar PostgreSQL en ${host}:${port}`,
+      `   Algo respondía en ese puerto hace un momento. Revisa que el servicio\n` +
+      `   siga arriba, o que no sea otro programa ocupando el 5432.`,
+    );
+  }
+
+  console.error(out);
+  fail('Falló la migración. El detalle está arriba.');
 }
 ok('Migraciones aplicadas');
 
-const seed = run('pnpm db:seed');
-if (seed.code !== 0) fail('Falló la carga de datos de prueba');
+const seed = run('pnpm --filter @tickeo/api prisma:seed', { quiet: true });
+if (seed.code !== 0) {
+  console.error(seed.out);
+  fail('Falló la carga de datos de prueba. El detalle está arriba.');
+}
+console.log(seed.out.trimEnd());
 
 // ---------------------------------------------------------------- listo
 console.log(`

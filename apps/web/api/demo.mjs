@@ -72,17 +72,13 @@ const leerCuerpo = async (req) => {
 };
 
 export default async function handler(req, res) {
-  // La ruta se saca de la petición y no solo de req.query.ruta: según cómo
-  // resuelva Vercel la ruta comodín, ese parámetro puede llegar vacío.
+  // La ruta llega en __ruta, que pone la reescritura de vercel.json. Las rutas
+  // comodín del sistema de archivos no sirven acá: Vercel resolvía
+  // /api/locations pero no /api/scan/<codigo>, que tiene dos segmentos.
   const u = new URL(req.url ?? '/', 'http://x');
-  const { ruta, ...query } = req.query ?? {};
-  let partes = [];
-  if (!u.pathname.includes('[')) {
-    const camino = u.pathname.startsWith('/api') ? u.pathname.slice(4) : u.pathname;
-    partes = camino.split('/').filter(Boolean).map(decodeURIComponent);
-  }
-  if (!partes.length && ruta) partes = (Array.isArray(ruta) ? ruta : [ruta]).map(decodeURIComponent);
-  for (const [k, v] of u.searchParams) if (!(k in query)) query[k] = v;
+  const { __ruta, ...query } = { ...(req.query ?? {}), ...Object.fromEntries(u.searchParams) };
+  const crudo = __ruta ?? (u.pathname.startsWith('/api/') ? u.pathname.slice(5) : '');
+  const partes = String(crudo).split('/').filter(Boolean).map(decodeURIComponent);
 
   const p = '/' + partes.join('/');
   const m = req.method;

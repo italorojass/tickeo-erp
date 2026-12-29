@@ -72,8 +72,18 @@ const leerCuerpo = async (req) => {
 };
 
 export default async function handler(req, res) {
-  const { ruta = [], ...query } = req.query ?? {};
-  const partes = Array.isArray(ruta) ? ruta : [ruta];
+  // La ruta se saca de la petición y no solo de req.query.ruta: según cómo
+  // resuelva Vercel la ruta comodín, ese parámetro puede llegar vacío.
+  const u = new URL(req.url ?? '/', 'http://x');
+  const { ruta, ...query } = req.query ?? {};
+  let partes = [];
+  if (!u.pathname.includes('[')) {
+    const camino = u.pathname.startsWith('/api') ? u.pathname.slice(4) : u.pathname;
+    partes = camino.split('/').filter(Boolean).map(decodeURIComponent);
+  }
+  if (!partes.length && ruta) partes = (Array.isArray(ruta) ? ruta : [ruta]).map(decodeURIComponent);
+  for (const [k, v] of u.searchParams) if (!(k in query)) query[k] = v;
+
   const p = '/' + partes.join('/');
   const m = req.method;
   const send = (code, obj) => res.status(code).json(obj);
@@ -179,5 +189,7 @@ export default async function handler(req, res) {
       unidadesSobrantes: dif.filter((i) => i.diferencia > 0).reduce((s, i) => s + i.diferencia, 0) };
     return send(201, c);
   }
-  return send(404, { message: 'No existe /api' + p });
+  // El diagnóstico va en el 404 a propósito: si la ruta comodín vuelve a
+  // resolverse distinto, se ve en la respuesta sin tener que leer registros.
+  return send(404, { message: 'No existe /api' + p, visto: { url: req.url, metodo: m, partes } });
 }

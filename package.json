@@ -11,6 +11,7 @@
     "shared": "pnpm --filter @tickeo/shared build",
     "generate": "pnpm --filter @tickeo/api exec prisma generate",
     "dev": "pnpm check && pnpm shared && pnpm generate && pnpm --filter @tickeo/api start:dev",
+    "dev:web": "pnpm shared && pnpm --filter @tickeo/web start",
     "build": "pnpm shared && pnpm generate && pnpm -r build",
     "test": "pnpm -r test",
     "db:migrate": "pnpm check && pnpm generate && pnpm --filter @tickeo/api prisma:migrate",

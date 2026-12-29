@@ -122,8 +122,12 @@ a mano recibe un 403, no una interfaz sin el botón.
 
 ```bash
 pnpm setup     # crea el .env, instala, levanta PostgreSQL, migra y siembra
-pnpm dev       # http://localhost:3000/api
+pnpm dev       # API  en http://localhost:3000/api
+pnpm dev:web   # web  en http://localhost:4200   (en otra terminal)
 ```
+
+La web habla con la API por un proxy, así que no hay CORS que configurar ni
+variables que tocar: basta con tener las dos corriendo.
 
 `pnpm setup` funciona desde un clon recién bajado, sin `pnpm install` previo:
 solo usa módulos nativos de Node y se encarga él mismo de instalar. El orden
@@ -203,6 +207,7 @@ Contraseña `tickeo2026` para todas.
 ```bash
 pnpm --filter @tickeo/shared test   # códigos de barras, RUT, IVA, roles
 pnpm --filter @tickeo/api test
+pnpm --filter @tickeo/web test
 ```
 
 El núcleo de stock se verificó contra PostgreSQL 16 real cubriendo: el promedio
@@ -210,6 +215,11 @@ ponderado y su precisión acumulada a cien movimientos, el rechazo de stock
 negativo, la idempotencia, el aislamiento entre comercios, y treinta ventas
 simultáneas sobre veinte unidades disponibles —veinte pasan, diez se rechazan, el
 saldo final es cero y nunca negativo.
+
+La interfaz se verificó con 41 comprobaciones de extremo a extremo en un
+navegador real contra una API simulada que replica el contrato de NestJS,
+simulando la pistola a 12 ms por carácter. Detalle en
+[`apps/web/README.md`](apps/web/README.md).
 
 ---
 

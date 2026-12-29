@@ -1,0 +1,132 @@
+<h1>Escanear</h1>
+<p class="sub">Dispara con la pistola o usa la cámara. No hace falta tocar ningún campo antes.</p>
+
+<div class="lector panel">
+  <div class="estado">
+    @if (scanner.camaraActiva()) {
+      <span class="insignia info">Cámara encendida</span>
+    } @else if (scanner.leyendo()) {
+      <span class="insignia alerta">Leyendo…</span>
+    } @else {
+      <span class="insignia ok">Pistola lista</span>
+    }
+    @if (buscando()) { <span class="sub">buscando…</span> }
+  </div>
+
+  <div class="controles">
+    <button type="button" class="btn" (click)="alternarCamara()">
+      {{ scanner.camaraActiva() ? 'Apagar cámara' : 'Usar la cámara' }}
+    </button>
+  </div>
+
+  @if (scanner.camaraActiva()) {
+    <div class="camara">
+      <video #video muted playsinline></video>
+      <div class="mira" aria-hidden="true"></div>
+    </div>
+  }
+
+  <form class="manual" (ngSubmit)="buscarManual()">
+    <input [(ngModel)]="codigoManual" name="codigoManual" inputmode="numeric"
+           placeholder="O escribe el código a mano" aria-label="Código de barras" data-sin-pistola>
+    <button class="btn" type="submit">Buscar</button>
+  </form>
+
+  @if (scanner.ultimoError(); as e) {
+    <p class="err">{{ e }}</p>
+  }
+</div>
+
+@if (resultado(); as r) {
+  @if (r.found && variante(); as v) {
+    <section class="panel hallazgo">
+      <div class="cabeza">
+        <div>
+          <h2>{{ v.productName }}</h2>
+          @if (v.name) { <p class="sub">{{ v.name }}</p> }
+          <p class="sub mono">{{ v.sku }} · {{ r.barcode }}</p>
+        </div>
+        <div class="precio">
+          <b>{{ precio(v.salePrice) }}</b>
+          <span class="sub">precio de venta</span>
+        </div>
+      </div>
+
+      <div class="saldos">
+        <div class="total">
+          <b class="num">{{ stockTotal() }}</b>
+          <span class="sub">{{ v.unit }} en total</span>
+        </div>
+        @for (l of v.stock; track l.locationId) {
+          <div class="bodega">
+            <b class="num">{{ l.quantity }}</b>
+            <span class="sub">{{ l.locationName }}</span>
+          </div>
+        }
+        @if (!v.stock.length) {
+          <p class="sub">Sin stock registrado en ninguna bodega.</p>
+        }
+      </div>
+
+      @if (puedeRecibir()) {
+        @if (!recibiendo()) {
+          <button type="button" class="btn pri" (click)="abrirRecepcion()">Recibir unidades</button>
+        } @else {
+          <form class="recepcion" (ngSubmit)="confirmarRecepcion()">
+            <div class="fila3">
+              <label>
+                <span class="txt">Bodega</span>
+                <select [(ngModel)]="bodegaId" name="bodegaId">
+                  @for (b of bodegas(); track b.id) { <option [value]="b.id">{{ b.nombre }}</option> }
+                </select>
+              </label>
+              <label>
+                <span class="txt">Cantidad</span>
+                <input type="number" min="1" inputmode="numeric" [(ngModel)]="cantidad" name="cantidad" data-sin-pistola>
+              </label>
+              <label>
+                <span class="txt">Costo unitario</span>
+                <input type="number" min="0" inputmode="numeric" [(ngModel)]="costo" name="costo"
+                       placeholder="sin IVA" data-sin-pistola>
+              </label>
+            </div>
+            <div class="controles">
+              <button class="btn pri" type="submit">Confirmar entrada</button>
+              <button class="btn" type="button" (click)="recibiendo.set(false)">Cancelar</button>
+            </div>
+          </form>
+        }
+      }
+    </section>
+  } @else {
+    <section class="panel sinhallazgo">
+      <h2>Ese código no está en el catálogo</h2>
+      <p class="mono grande">{{ r.barcode }}</p>
+      <p>El código es válido, pero ningún producto lo tiene asignado todavía.</p>
+      @if (auth.puede('catalog:write')) {
+        <button type="button" class="btn pri" (click)="crearConEsteCodigo()">
+          Crear producto con este código
+        </button>
+      } @else {
+        <p class="sub">Tu rol no puede crear productos. Pídeselo a un administrador.</p>
+      }
+    </section>
+  }
+}
+
+@if (historial().length) {
+  <section>
+    <h2>Lecturas de esta sesión</h2>
+    <ul class="historial">
+      @for (h of historial(); track h.codigo) {
+        <li>
+          <button type="button" (click)="buscar(h.codigo)">
+            <span class="mono">{{ h.codigo }}</span>
+            <span class="sub">{{ h.nombre ?? 'sin producto' }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+    <p class="sub">Toca una para volver a consultarla.</p>
+  </section>
+}

@@ -1,0 +1,91 @@
+.marco { min-height: 100vh; display: flex; flex-direction: column; }
+
+.barra {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  padding-top: max(10px, env(safe-area-inset-top));
+  background: var(--azul);
+  color: #fff;
+}
+
+.marca { display: flex; align-items: center; text-decoration: none; }
+.marca img { display: block; width: auto; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.cuenta { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.cuenta .rol { font-size: .74rem; letter-spacing: .05em; opacity: .85; }
+.cuenta .btn { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .3); color: #fff; }
+.cuenta .btn:hover { background: rgba(255, 255, 255, .24); border-color: rgba(255, 255, 255, .45); }
+
+.avatar {
+  width: 32px; height: 32px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--turquesa);
+  color: #04332a;
+  font-weight: 800;
+  font-size: .9rem;
+}
+
+.hamburguesa {
+  display: none;
+  width: 42px; height: 42px;
+  flex-direction: column; justify-content: center; gap: 4px;
+  padding: 0 10px;
+  background: none; border: 0; cursor: pointer;
+}
+.hamburguesa span { display: block; height: 2px; background: #fff; border-radius: 2px; }
+
+.nav {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+  background: var(--azul-osc);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nav::-webkit-scrollbar { display: none; }
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  min-height: 44px;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, .8);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: .92rem;
+  white-space: nowrap;
+}
+.nav a:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.nav a.activo { background: #fff; color: var(--azul-osc); }
+.nav .icono { font-size: 1.05rem; opacity: .9; }
+
+.lienzo {
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  padding-bottom: max(48px, env(safe-area-inset-bottom));
+}
+
+/* En el teléfono la navegación se despliega desde el botón, porque seis
+   pestañas en una fila no caben sin volverse ilegibles. */
+@media (max-width: 760px) {
+  .hamburguesa { display: flex; }
+  .cuenta .rol { display: none; }
+  .nav {
+    display: none;
+    flex-direction: column;
+    padding: 10px 12px 14px;
+  }
+  .nav.abierto { display: flex; }
+  .nav a { width: 100%; min-height: 50px; }
+}

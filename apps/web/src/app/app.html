@@ -1,0 +1,45 @@
+@if (auth.isLoggedIn()) {
+  <div class="marco">
+    <header class="barra">
+      <button
+        type="button"
+        class="hamburguesa"
+        (click)="alternarMenu()"
+        [attr.aria-expanded]="menuAbierto()"
+        aria-label="Abrir o cerrar el menú">
+        <span></span><span></span><span></span>
+      </button>
+
+      <a routerLink="/" class="marca" (click)="cerrarMenu()">
+        <img src="logo.png" alt="TICKEO" height="24">
+        <span class="sr">TICKEO</span>
+      </a>
+
+      <div class="cuenta">
+        <span class="rol">{{ auth.rol() }}</span>
+        <span class="avatar" [attr.title]="auth.user()?.email">{{ inicial() }}</span>
+        <button type="button" class="btn chico" (click)="auth.logout()">Salir</button>
+      </div>
+    </header>
+
+    <nav class="nav" [class.abierto]="menuAbierto()">
+      @for (e of enlaces(); track e.ruta) {
+        <a
+          [routerLink]="e.ruta"
+          routerLinkActive="activo"
+          [routerLinkActiveOptions]="{ exact: e.ruta === '/' }"
+          (click)="cerrarMenu()">
+          <span class="icono" aria-hidden="true">{{ e.icono }}</span>{{ e.texto }}
+        </a>
+      }
+    </nav>
+
+    <main class="lienzo">
+      <router-outlet />
+    </main>
+  </div>
+} @else {
+  <router-outlet />
+}
+
+<app-toasts />

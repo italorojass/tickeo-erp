@@ -1,0 +1,19 @@
+section.panel, .lector { margin: 16px 0; }
+.estado { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.manual { display: flex; gap: 8px; }
+.manual input { flex: 1; }
+
+.mini { max-width: 110px; min-height: 42px; margin-left: auto; }
+
+.resumen {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.resumen b { display: block; font-size: 1.4rem; line-height: 1.1; }
+.resumen .btn { margin-left: auto; }
+@media (max-width: 640px) { .resumen .btn { margin-left: 0; width: 100%; } }
+
+.pie { margin-top: 24px; }

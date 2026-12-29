@@ -1,0 +1,118 @@
+<h1>Nuevo producto</h1>
+
+@if (barcode()) {
+  <p class="aviso-codigo">
+    Vas a crear este producto con el código <b class="mono">{{ barcode() }}</b>, el que acabas de escanear.
+  </p>
+} @else {
+  <p class="sub">Si dejas el código vacío, el sistema genera uno interno para imprimir.</p>
+}
+
+<form class="panel" (ngSubmit)="guardar()">
+  <div class="fila">
+    <label>
+      <span class="txt">Nombre del producto</span>
+      <input [(ngModel)]="nombre" name="nombre" maxlength="160" required data-sin-pistola>
+    </label>
+    <label>
+      <span class="txt">Marca o modelo</span>
+      <input [(ngModel)]="marca" name="marca" maxlength="80" data-sin-pistola>
+    </label>
+  </div>
+
+  <div class="fila">
+    <label>
+      <span class="txt">Categoría</span>
+      <select [(ngModel)]="categoryId" name="categoryId">
+        <option value="">Sin categoría</option>
+        @for (c of categorias(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
+      </select>
+    </label>
+    <label>
+      <span class="txt">Unidad de medida</span>
+      <select [(ngModel)]="unidad" name="unidad">
+        @for (u of unidades; track u) { <option [value]="u">{{ u }}</option> }
+      </select>
+    </label>
+  </div>
+
+  <label class="check">
+    <input type="checkbox" [(ngModel)]="esServicio" name="esServicio">
+    <span>Es un servicio, no un producto físico</span>
+  </label>
+  <label class="check">
+    <input type="checkbox" [(ngModel)]="afectoIva" name="afectoIva">
+    <span>Afecto a IVA</span>
+  </label>
+  <label class="check">
+    <input type="checkbox" [(ngModel)]="conVariantes" name="conVariantes">
+    <span>Tiene variantes: tallas, colores o sabores</span>
+  </label>
+
+  <fieldset>
+    <legend>{{ conVariantes ? 'Variantes' : 'Precio y stock mínimo' }}</legend>
+
+    @for (v of filas(); track $index) {
+      <div class="variante">
+        <span class="n">{{ $index + 1 }}</span>
+
+        @if (conVariantes) {
+          <div class="campos2">
+            <label>
+              <span class="txt">Talla</span>
+              <input [(ngModel)]="v.talla" [ngModelOptions]="{ standalone: true }" data-sin-pistola>
+            </label>
+            <label>
+              <span class="txt">Color</span>
+              <input [(ngModel)]="v.color" [ngModelOptions]="{ standalone: true }" data-sin-pistola>
+            </label>
+          </div>
+        }
+
+        <div class="campos4">
+          <label>
+            <span class="txt">Código de barras</span>
+            <input [(ngModel)]="v.barcode" [ngModelOptions]="{ standalone: true }"
+                   inputmode="numeric" placeholder="se genera solo" data-sin-pistola>
+          </label>
+          <label>
+            <span class="txt">SKU</span>
+            <input [(ngModel)]="v.sku" [ngModelOptions]="{ standalone: true }"
+                   placeholder="se genera solo" data-sin-pistola>
+          </label>
+          <label>
+            <span class="txt">Precio de venta</span>
+            <input type="number" min="0" inputmode="numeric" [(ngModel)]="v.precioVenta"
+                   [ngModelOptions]="{ standalone: true }" data-sin-pistola>
+          </label>
+          <label>
+            <span class="txt">Stock mínimo</span>
+            <input type="number" min="0" inputmode="numeric" [(ngModel)]="v.stockMinimo"
+                   [ngModelOptions]="{ standalone: true }" placeholder="0" data-sin-pistola>
+          </label>
+        </div>
+
+        @if (codigoInvalido(v)) {
+          <p class="err">Ese código no pasa el dígito verificador. Revísalo en la etiqueta.</p>
+        }
+
+        @if (filas().length > 1) {
+          <button type="button" class="btn chico peligro quitar" (click)="quitarFila($index)">Quitar</button>
+        }
+      </div>
+    }
+
+    @if (conVariantes) {
+      <button type="button" class="btn" (click)="agregarFila()">Agregar otra variante</button>
+    }
+  </fieldset>
+
+  <p class="err">{{ error() }}</p>
+
+  <div class="controles">
+    <button class="btn pri" type="submit" [disabled]="guardando()">
+      {{ guardando() ? 'Guardando…' : 'Guardar producto' }}
+    </button>
+    <a routerLink="/catalogo" class="btn">Cancelar</a>
+  </div>
+</form>

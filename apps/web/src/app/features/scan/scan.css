@@ -1,0 +1,70 @@
+.lector { margin: 16px 0 20px; }
+
+.estado { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.controles { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* La cámara ocupa casi todo el ancho porque se sostiene el teléfono a un palmo
+   del código: una vista chica obliga a acercarse y se pierde el foco. */
+.camara {
+  position: relative;
+  margin: 14px 0;
+  border-radius: var(--r);
+  overflow: hidden;
+  background: #000;
+  aspect-ratio: 4 / 3;
+}
+.camara video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* La mira no recorta nada: solo le dice al ojo dónde poner el código. */
+.mira {
+  position: absolute;
+  inset: 22% 10%;
+  border: 3px solid var(--turquesa);
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .28);
+}
+
+.manual { display: flex; gap: 8px; margin-top: 14px; }
+.manual input { flex: 1; }
+
+.hallazgo, .sinhallazgo { margin-bottom: 20px; }
+
+.cabeza { display: flex; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
+.cabeza h2 { margin-bottom: 2px; }
+.cabeza .sub { margin-bottom: 2px; }
+.precio { text-align: right; }
+.precio b { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+
+.saldos {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+  padding: 14px 0;
+  border-top: 1.5px solid var(--linea);
+  border-bottom: 1.5px solid var(--linea);
+}
+.saldos > div {
+  min-width: 104px;
+  padding: 10px 14px;
+  border-radius: var(--r);
+  background: var(--azul-claro);
+}
+.saldos .total { background: var(--turquesa-claro); }
+.saldos b { display: block; font-size: 1.5rem; line-height: 1.1; }
+
+.recepcion { margin-top: 4px; }
+.fila3 { display: grid; gap: 0 12px; grid-template-columns: 1.4fr 1fr 1fr; }
+@media (max-width: 640px) { .fila3 { grid-template-columns: 1fr; } }
+
+.sinhallazgo { border-left: 4px solid var(--amarillo); }
+.grande { font-size: 1.6rem; font-weight: 800; letter-spacing: 2px; color: var(--azul); margin: 6px 0 12px; }
+
+.historial { list-style: none; margin: 10px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.historial button {
+  display: flex; justify-content: space-between; gap: 14px; align-items: baseline;
+  width: 100%; min-height: 46px; padding: 8px 14px;
+  border: 1.5px solid var(--linea); border-radius: var(--r);
+  background: var(--panel); cursor: pointer; text-align: left;
+}
+.historial button:hover { background: var(--azul-claro); border-color: #c9d2f7; }

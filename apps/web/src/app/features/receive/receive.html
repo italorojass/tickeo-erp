@@ -1,0 +1,108 @@
+<h1>Recepción de mercadería</h1>
+<p class="sub">Escanea mientras descargas. El stock se mueve recién cuando confirmas.</p>
+
+<section class="panel">
+  <div class="fila">
+    <label>
+      <span class="txt">Bodega que recibe</span>
+      <select [(ngModel)]="locationId" name="locationId">
+        @for (b of bodegas(); track b.id) { <option [value]="b.id">{{ b.nombre }}</option> }
+      </select>
+    </label>
+    <label>
+      <span class="txt">Proveedor</span>
+      <select [(ngModel)]="supplierId" name="supplierId">
+        <option value="">Sin proveedor</option>
+        @for (p of proveedores(); track p.id) { <option [value]="p.id">{{ p.razonSocial }}</option> }
+      </select>
+    </label>
+  </div>
+  <div class="fila">
+    <label>
+      <span class="txt">Documento</span>
+      <select [(ngModel)]="tipoDocumento" name="tipoDocumento">
+        <option value="FACTURA">Factura</option>
+        <option value="BOLETA">Boleta</option>
+        <option value="GUIA">Guía de despacho</option>
+        <option value="NINGUNO">Sin documento</option>
+      </select>
+    </label>
+    <label>
+      <span class="txt">Número</span>
+      <input [(ngModel)]="numeroDocumento" name="numeroDocumento" data-sin-pistola>
+    </label>
+  </div>
+</section>
+
+<div class="lector panel">
+  <div class="estado">
+    @if (scanner.leyendo()) {
+      <span class="insignia alerta">Leyendo…</span>
+    } @else {
+      <span class="insignia ok">Pistola lista</span>
+    }
+    <span class="sub">Escanear algo que ya está en la lista le suma una unidad.</span>
+  </div>
+  <form class="manual" (ngSubmit)="agregarManual()">
+    <input [(ngModel)]="codigoManual" name="codigoManual" inputmode="numeric"
+           placeholder="O escribe el código a mano" aria-label="Código de barras" data-sin-pistola>
+    <button class="btn" type="submit">Agregar</button>
+  </form>
+  @if (scanner.ultimoError(); as e) { <p class="err">{{ e }}</p> }
+</div>
+
+@if (!lineas().length) {
+  <p class="vacio">Nada escaneado todavía. Dispara la pistola sobre el primer producto.</p>
+} @else {
+  <div class="envoltura-tabla">
+    <table class="tabla apilable">
+      <thead>
+        <tr><th>Producto</th><th class="n">Cantidad</th><th class="n">Costo unitario</th><th class="n">Subtotal</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (l of lineas(); track l.variantId) {
+          <tr>
+            <td class="principal">
+              {{ l.nombre }}
+              <div class="sub mono">{{ l.sku }} · {{ l.barcode }}</div>
+            </td>
+            <td data-col="Cantidad" class="n">
+              <input type="number" min="1" inputmode="numeric" class="mini"
+                     [ngModel]="l.cantidad" (ngModelChange)="setCantidad(l.variantId, $event)"
+                     [ngModelOptions]="{ standalone: true }" data-sin-pistola>
+            </td>
+            <td data-col="Costo unitario" class="n">
+              <input type="number" min="0" inputmode="numeric" class="mini"
+                     [ngModel]="l.costoUnitario" (ngModelChange)="setCosto(l.variantId, $event)"
+                     [ngModelOptions]="{ standalone: true }" placeholder="sin IVA" data-sin-pistola>
+            </td>
+            <td data-col="Subtotal" class="n">{{ clp(l.cantidad * (l.costoUnitario ?? 0)) }}</td>
+            <td data-col="" class="n">
+              <button type="button" class="btn chico peligro" (click)="quitar(l.variantId)">Quitar</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="resumen panel">
+    <div>
+      <b class="num">{{ unidades() }}</b>
+      <span class="sub">unidades en {{ lineas().length }} línea{{ lineas().length > 1 ? 's' : '' }}</span>
+    </div>
+    <div>
+      <b>{{ clp(total()) }}</b>
+      <span class="sub">total neto de la recepción</span>
+    </div>
+    <button type="button" class="btn pri" (click)="confirmar()" [disabled]="guardando() || faltanCostos()">
+      {{ guardando() ? 'Ingresando…' : 'Confirmar e ingresar al stock' }}
+    </button>
+  </div>
+
+  @if (faltanCostos()) {
+    <p class="err">Falta el costo unitario en alguna línea. Es lo que mueve el costo promedio, así que no puede quedar vacío.</p>
+  }
+}
+
+<p class="sub pie">¿El producto no está en el catálogo? <a routerLink="/escanear">Escanéalo</a> y créalo desde ahí.</p>
